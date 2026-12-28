@@ -121,3 +121,5 @@ function toDiagnostic(lines: string[], problem: Problem): vscode.Diagnostic {
     : id;
   return diagnostic;
 }
+
+export { RULES };

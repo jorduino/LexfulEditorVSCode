@@ -6,6 +6,7 @@ import { DocumentTree } from "./documentTree";
 import { toUri } from "./documentUri";
 import { LexfulFileSystem } from "./lexfulFileSystem";
 import { Linter } from "./linter";
+import { MarkdownFixes, fixActiveDocument } from "./markdownFixes";
 import { PreviewImages } from "./previewImages";
 import { pickDocument } from "./searchBox";
 import { Session } from "./session";
@@ -33,6 +34,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
     new LexfulFileSystem(session).register(),
     images.register(),
     linter.register(),
+    new MarkdownFixes().register(),
     vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
     command("lexful.signIn", () => session.signIn()),
     command("lexful.signOut", () => session.signOut()),
@@ -51,6 +53,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
     }),
     command("lexful.checkDocuments", (node?: OrganizationNode) => check.run(node)),
     command("lexful.clearCheckResults", () => check.clear()),
+    command("lexful.fixDocument", fixActiveDocument),
     command("lexful.openDocument", openDocument),
     command("lexful.openInBrowser", openInBrowser),
     session.onDidChange(() => updateSignedIn(session)),

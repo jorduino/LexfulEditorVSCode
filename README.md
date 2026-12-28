@@ -8,6 +8,12 @@ This is an unofficial project and isn't affiliated with Lexful.
 
 Click the search icon at the top of the Lexful sidebar, or press <kbd>Cmd</kbd>+<kbd>K</kbd> then <kbd>L</kbd> (<kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>L</kbd> on Windows and Linux). Type words from the document's name, its organization or both, in any order. It doesn't search inside documents.
 
+## Fixing Markdown problems
+
+Put the cursor on an underlined problem and press <kbd>Cmd</kbd>+<kbd>.</kbd> (<kbd>Ctrl</kbd>+<kbd>.</kbd> on Windows and Linux), or run **Lexful: Fix All Supported Markdown Problems**. Fixes change the text in the editor, so you can review or undo them before saving. Some problems, such as missing image descriptions, can only be fixed by hand.
+
+The markdownlint extension's own commands don't work on Lexful documents.
+
 ## Check many documents at once
 
 Click the checklist icon at the top of the sidebar, or on an organization, to run markdownlint on every document in it. Problems appear in VS Code's Problems panel, and clicking one opens the document at that line. This only reads documents and never changes them.
@@ -54,6 +60,7 @@ This repository is public. Don't add API keys, real client documents or real org
 | How search matches and ranks documents | `src/searchDocuments.ts` |
 | What happens when you click a document | `openDocument` in `src/extension.ts` |
 | Which markdownlint rules run | `RULES` in `src/linter.ts` |
+| Fixes for Markdown problems | `src/markdownFixes.ts` |
 | Checking many documents at once | `src/documentCheck.ts` |
 | Requests to Lexful | `src/lexfulApi.ts` |
 | Sign-in prompts and key storage | `src/session.ts` |

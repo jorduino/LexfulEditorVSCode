@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "jorduino",
   "private": true,
   "repository": {
@@ -81,6 +81,11 @@
         "icon": "$(checklist)"
       },
       {
+        "command": "lexful.fixDocument",
+        "title": "Fix All Supported Markdown Problems",
+        "category": "Lexful"
+      },
+      {
         "command": "lexful.clearCheckResults",
         "title": "Clear Check Results",
         "category": "Lexful",
@@ -138,6 +143,10 @@
       ],
       "commandPalette": [
         {
+          "command": "lexful.fixDocument",
+          "when": "resourceScheme == lexful"
+        },
+        {
           "command": "lexful.openDocument",
           "when": "false"
         },
@@ -169,7 +178,7 @@
     "check": "tsc --noEmit",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts test/checkSummary.test.ts",
+    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts test/checkSummary.test.ts test/fixMarkdown.test.ts",
     "vscode:prepublish": "npm run check && node esbuild.mjs --production"
   },
   "devDependencies": {
