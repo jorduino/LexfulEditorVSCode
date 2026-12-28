@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.vsix
+
+# Never commit credentials or real client documents.
+.env
+.env.*
+*.token
+/scratch/

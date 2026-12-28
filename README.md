@@ -1,0 +1,44 @@
+# Lexful Editor
+
+A VS Code extension for working with [Lexful](https://lexful.ai) documents. It lists them by organization and opens them with VS Code's Markdown preview beside them, plus markdownlint warnings.
+
+This is an unofficial project and isn't affiliated with Lexful.
+
+**Documents are read-only for now.** Saving is the next step.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 or newer and VS Code 1.100 or newer.
+
+1. Run `npm install`.
+2. Open this folder in VS Code and press <kbd>F5</kbd>. A second window opens with the extension loaded.
+3. In that window, click the Lexful icon in the activity bar, then **Sign In**.
+
+You'll need your account ID and an API key ID and secret from Lexful.
+
+## Credentials
+
+VS Code keeps your API key in its own secret storage, not in this folder, so there's nothing to commit by accident. **Lexful: Sign Out** removes it.
+
+This repository is public. Don't add API keys, real client documents or real organization names, including in tests and screenshots.
+
+## Where to change things
+
+| To change | Look in |
+| --- | --- |
+| Buttons, menus, commands and settings | `package.json`, under `contributes` |
+| What the sidebar shows, and its icons | `src/documentTree.ts` |
+| How documents are grouped and sorted | `src/groupByOrganization.ts` |
+| What happens when you click a document | `openDocument` in `src/extension.ts` |
+| Which markdownlint rules run | `RULES` in `src/linter.ts` |
+| Requests to Lexful | `src/lexfulApi.ts` |
+| Sign-in prompts and key storage | `src/session.ts` |
+| How VS Code reads documents (and later, saves them) | `src/lexfulFileSystem.ts` |
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run check` | Looks for type errors |
+| `npm test` | Runs the tests against a pretend Lexful |
+| `npx @vscode/vsce package --skip-license` | Builds a `.vsix` file you can share and install |

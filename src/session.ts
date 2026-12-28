@@ -1,0 +1,66 @@
+import * as vscode from "vscode";
+import { LexfulApi, type Credentials } from "./lexfulApi";
+
+const SECRET_KEY = "lexful.credentials";
+
+/** Remembers who is signed in. Credentials live in VS Code's secret storage, never in a file. */
+export class Session {
+  private api: LexfulApi | undefined;
+  private readonly changed = new vscode.EventEmitter<void>();
+  readonly onDidChange = this.changed.event;
+
+  constructor(private readonly secrets: vscode.SecretStorage) {}
+
+  /** The API client, or undefined when nobody is signed in. */
+  async getApi(): Promise<LexfulApi | undefined> {
+    if (!this.api) {
+      const saved = await this.secrets.get(SECRET_KEY);
+      if (saved) {
+        this.api = new LexfulApi(JSON.parse(saved) as Credentials);
+      }
+    }
+    return this.api;
+  }
+
+  async signIn(): Promise<void> {
+    const credentials = await askForCredentials();
+    if (!credentials) {
+      return; // The user pressed Escape.
+    }
+
+    const api = new LexfulApi(credentials);
+    await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "Signing in to Lexful…" },
+      () => api.authenticate(),
+    );
+
+    // Only save the key once Lexful has accepted it.
+    await this.secrets.store(SECRET_KEY, JSON.stringify(credentials));
+    this.api = api;
+    this.changed.fire();
+  }
+
+  async signOut(): Promise<void> {
+    await this.secrets.delete(SECRET_KEY);
+    this.api = undefined;
+    this.changed.fire();
+  }
+}
+
+async function askForCredentials(): Promise<Credentials | undefined> {
+  const accountId = await ask("Account ID", 1);
+  const keyId = accountId && (await ask("API key ID", 2));
+  const keySecret = keyId && (await ask("API key secret", 3, true));
+  return accountId && keyId && keySecret ? { accountId, keyId, keySecret } : undefined;
+}
+
+async function ask(prompt: string, step: number, password = false): Promise<string | undefined> {
+  const value = await vscode.window.showInputBox({
+    title: `Sign in to Lexful (${step}/3)`,
+    prompt,
+    password,
+    ignoreFocusOut: true, // Stay open while you copy the next value from your browser.
+    validateInput: (text) => (text.trim() ? undefined : "This can't be empty."),
+  });
+  return value?.trim();
+}

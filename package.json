@@ -1,0 +1,138 @@
+{
+  "name": "lexful-editor",
+  "displayName": "Lexful Editor",
+  "description": "Browse Lexful documents by organization and read them with VS Code's Markdown preview.",
+  "version": "0.1.0",
+  "publisher": "jorduino",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jorduino/LexfulEditorVSCode.git"
+  },
+  "engines": {
+    "vscode": "^1.100.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onFileSystem:lexful"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "lexful",
+          "title": "Lexful",
+          "icon": "media/lexful.svg"
+        }
+      ]
+    },
+    "views": {
+      "lexful": [
+        {
+          "id": "lexful.documents",
+          "name": "Documents",
+          "icon": "media/lexful.svg"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "lexful.documents",
+        "contents": "Sign in with a Lexful API key to see your documents.\n[Sign In](command:lexful.signIn)",
+        "when": "lexful.signedIn == false"
+      },
+      {
+        "view": "lexful.documents",
+        "contents": "No documents to show.\n[Refresh](command:lexful.refresh)",
+        "when": "lexful.signedIn == true"
+      }
+    ],
+    "commands": [
+      {
+        "command": "lexful.signIn",
+        "title": "Sign In",
+        "category": "Lexful"
+      },
+      {
+        "command": "lexful.signOut",
+        "title": "Sign Out",
+        "category": "Lexful"
+      },
+      {
+        "command": "lexful.refresh",
+        "title": "Refresh Documents",
+        "category": "Lexful",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "lexful.openDocument",
+        "title": "Open Document",
+        "category": "Lexful"
+      },
+      {
+        "command": "lexful.openInBrowser",
+        "title": "Open in Lexful",
+        "category": "Lexful",
+        "icon": "$(link-external)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "lexful.refresh",
+          "when": "view == lexful.documents && lexful.signedIn",
+          "group": "navigation"
+        },
+        {
+          "command": "lexful.signOut",
+          "when": "view == lexful.documents && lexful.signedIn"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "lexful.openInBrowser",
+          "when": "view == lexful.documents && viewItem == document",
+          "group": "inline"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "lexful.openDocument",
+          "when": "false"
+        },
+        {
+          "command": "lexful.openInBrowser",
+          "when": "false"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Lexful",
+      "properties": {
+        "lexful.openPreviewToSide": {
+          "type": "boolean",
+          "default": true,
+          "description": "Open the Markdown preview beside a document when you open it from the Lexful sidebar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts",
+    "vscode:prepublish": "npm run check && node esbuild.mjs --production"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/vscode": "^1.100.0",
+    "esbuild": "^0.28.2",
+    "markdownlint": "^0.42.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
+  }
+}

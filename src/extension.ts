@@ -1,0 +1,66 @@
+import * as vscode from "vscode";
+import { DocumentTree } from "./documentTree";
+import { SCHEME } from "./documentUri";
+import { LexfulFileSystem } from "./lexfulFileSystem";
+import { registerLinter } from "./linter";
+import { Session } from "./session";
+import type { DocumentNode } from "./types";
+
+/** VS Code calls this once, the first time the extension is needed. It connects all the pieces. */
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
+  const session = new Session(context.secrets);
+  const tree = new DocumentTree(session);
+
+  // Anything pushed onto subscriptions is cleaned up when the extension stops.
+  context.subscriptions.push(
+    vscode.workspace.registerFileSystemProvider(SCHEME, new LexfulFileSystem(session), {
+      isCaseSensitive: true,
+      isReadonly: true,
+    }),
+    vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
+    command("lexful.signIn", () => session.signIn()),
+    command("lexful.signOut", () => session.signOut()),
+    command("lexful.refresh", () => tree.refresh()),
+    command("lexful.openDocument", openDocument),
+    command("lexful.openInBrowser", openInBrowser),
+    session.onDidChange(async () => {
+      await updateSignedIn(session);
+      tree.refresh();
+    }),
+  );
+  registerLinter(context);
+
+  await updateSignedIn(session);
+}
+
+/** Registers a command that shows its errors to the user. */
+function command<Args extends unknown[]>(id: string, run: (...args: Args) => unknown): vscode.Disposable {
+  return vscode.commands.registerCommand(id, async (...args: Args) => {
+    try {
+      await run(...args);
+    } catch (error) {
+      void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
+    }
+  });
+}
+
+/** package.json uses `lexful.signedIn` to decide which buttons to show. */
+async function updateSignedIn(session: Session): Promise<void> {
+  const signedIn = (await session.getApi()) !== undefined;
+  await vscode.commands.executeCommand("setContext", "lexful.signedIn", signedIn);
+}
+
+async function openDocument(uri: vscode.Uri): Promise<void> {
+  await vscode.window.showTextDocument(uri, { viewColumn: vscode.ViewColumn.One });
+  if (vscode.workspace.getConfiguration("lexful").get<boolean>("openPreviewToSide")) {
+    await vscode.commands.executeCommand("markdown.showPreviewToSide", uri);
+  }
+}
+
+async function openInBrowser(node: DocumentNode): Promise<void> {
+  const url = node.document.metadata?.app_url;
+  if (!url) {
+    throw new Error("Lexful didn't give a web address for this document.");
+  }
+  await vscode.env.openExternal(vscode.Uri.parse(url));
+}
