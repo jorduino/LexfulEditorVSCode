@@ -6,7 +6,7 @@
       "type": "npm",
       "script": "watch",
       "isBackground": true,
-      "presentation": { "reveal": "never" },
+      "presentation": { "reveal": "always" },
       "problemMatcher": {
         "owner": "esbuild",
         "fileLocation": ["relative", "${workspaceFolder}"],

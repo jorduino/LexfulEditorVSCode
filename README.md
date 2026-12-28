@@ -16,6 +16,8 @@ You need [Node.js](https://nodejs.org) 22 or newer and VS Code 1.100 or newer.
 
 You'll need your account ID and an API key ID and secret from Lexful.
 
+If VS Code says it can't find `dist/extension.js`, the build didn't run. Run `npm install` and then `npm run build`, and look for an error in either one.
+
 ## Credentials
 
 VS Code keeps your API key in its own secret storage, not in this folder, so there's nothing to commit by accident. **Lexful: Sign Out** removes it.
