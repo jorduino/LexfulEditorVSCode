@@ -40,6 +40,7 @@ export class LexfulApiError extends Error {
 /** Every request to Lexful goes through here. Nothing in this file knows about VS Code. */
 export class LexfulApi {
   private token: { value: string; expiresAt: number } | undefined;
+  private signingIn: Promise<string> | undefined;
   private readonly fetch: typeof globalThis.fetch;
   private readonly log: (message: string) => void;
   private readonly baseUrl: string;
@@ -163,9 +164,17 @@ export class LexfulApi {
     }
   }
 
+  private async getToken(): Promise<string> {
+    if (this.token && this.token.expiresAt > Date.now()) {
+      return this.token.value;
+    }
+    // Requests that start together share one sign-in.
+    this.signingIn ??= this.authenticate().finally(() => (this.signingIn = undefined));
+    return this.signingIn;
+  }
+
   private async callWithToken<T>(path: string, init: RequestInit, read: Reader<T>): Promise<T> {
-    const token =
-      this.token && this.token.expiresAt > Date.now() ? this.token.value : await this.authenticate();
+    const token = await this.getToken();
     const headers = { ...init.headers, "X-Account-ID": this.credentials.accountId, Authorization: `Bearer ${token}` };
     return this.send(this.baseUrl + path, { ...init, headers }, read);
   }

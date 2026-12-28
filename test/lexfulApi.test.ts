@@ -75,6 +75,15 @@ test("saves only the content", async (t) => {
   assert.equal(requests.at(-1), "PATCH /assets/system.document/1");
 });
 
+test("shares one sign-in between requests that start together", async (t) => {
+  const { api, requests } = await fakeLexful(t, (url) =>
+    url.pathname === "/auth/token" ? { body: { jwt: "good" } } : { body: { id: "1", content: "" } },
+  );
+  await Promise.all([api.getDocument("1"), api.getDocument("2")]);
+
+  assert.equal(requests.filter((request) => request === "POST /auth/token").length, 1);
+});
+
 test("gives up after one retry", async (t) => {
   const { api, requests } = await fakeLexful(t, (url) =>
     url.pathname === "/auth/token" ? { body: { jwt: "bad" } } : { status: 401, body: { message: "Unauthorized" } },

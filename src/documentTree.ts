@@ -1,19 +1,16 @@
 import * as vscode from "vscode";
+import type { DocumentList } from "./documentList";
 import { toUri } from "./documentUri";
 import { groupByOrganization } from "./groupByOrganization";
-import type { Session } from "./session";
 import type { TreeNode } from "./types";
 
 /** Tells VS Code what to draw in the sidebar. */
 export class DocumentTree implements vscode.TreeDataProvider<TreeNode> {
-  private readonly changed = new vscode.EventEmitter<void>();
-  readonly onDidChangeTreeData = this.changed.event;
+  /** Tells VS Code to ask for everything again, starting from the top level. */
+  readonly onDidChangeTreeData: vscode.Event<void>;
 
-  constructor(private readonly session: Session) {}
-
-  /** Makes VS Code ask for everything again, starting from the top level. */
-  refresh(): void {
-    this.changed.fire();
+  constructor(private readonly list: DocumentList) {
+    this.onDidChangeTreeData = list.onDidChange;
   }
 
   /** Called with nothing for the top level, then with a row when someone expands it. */
@@ -22,12 +19,9 @@ export class DocumentTree implements vscode.TreeDataProvider<TreeNode> {
       return node.kind === "organization" ? node.documents : [];
     }
 
-    const api = await this.session.getApi();
-    if (!api) {
-      return []; // An empty tree shows the Sign In button from package.json.
-    }
     try {
-      return groupByOrganization(await api.listDocuments());
+      // An empty tree shows the Sign In button from package.json.
+      return groupByOrganization(await this.list.get());
     } catch (error) {
       void vscode.window.showErrorMessage(error instanceof Error ? error.message : String(error));
       return [];

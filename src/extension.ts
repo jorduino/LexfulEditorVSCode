@@ -1,9 +1,12 @@
 import type MarkdownIt from "markdown-it";
 import * as vscode from "vscode";
+import { DocumentList } from "./documentList";
 import { DocumentTree } from "./documentTree";
+import { toUri } from "./documentUri";
 import { LexfulFileSystem } from "./lexfulFileSystem";
 import { registerLinter } from "./linter";
 import { PreviewImages } from "./previewImages";
+import { pickDocument } from "./searchBox";
 import { Session } from "./session";
 import type { DocumentNode } from "./types";
 
@@ -17,7 +20,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
   // Shows up in the Output panel as "Lexful".
   const log = vscode.window.createOutputChannel("Lexful", { log: true });
   const session = new Session(context.secrets, log);
-  const tree = new DocumentTree(session);
+  const list = new DocumentList(session);
+  const tree = new DocumentTree(list);
   const images = new PreviewImages(session);
 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
@@ -28,13 +32,22 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
     vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
     command("lexful.signIn", () => session.signIn()),
     command("lexful.signOut", () => session.signOut()),
-    command("lexful.refresh", () => tree.refresh()),
+    command("lexful.refresh", () =>
+      // Shows a progress bar at the top of the sidebar.
+      vscode.window.withProgress({ location: { viewId: "lexful.documents" } }, () => list.reload()),
+    ),
+    command("lexful.searchDocuments", async () => {
+      if (!(await session.getApi())) {
+        throw new Error("Sign in to Lexful before searching.");
+      }
+      const document = await pickDocument(list);
+      if (document) {
+        await openDocument(toUri(document));
+      }
+    }),
     command("lexful.openDocument", openDocument),
     command("lexful.openInBrowser", openInBrowser),
-    session.onDidChange(async () => {
-      await updateSignedIn(session);
-      tree.refresh();
-    }),
+    session.onDidChange(() => updateSignedIn(session)),
   );
   registerLinter(context);
 

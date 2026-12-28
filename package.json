@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "jorduino",
   "private": true,
   "repository": {
@@ -63,6 +63,12 @@
         "category": "Lexful"
       },
       {
+        "command": "lexful.searchDocuments",
+        "title": "Search Documents",
+        "category": "Lexful",
+        "icon": "$(search)"
+      },
+      {
         "command": "lexful.refresh",
         "title": "Refresh Documents",
         "category": "Lexful",
@@ -83,9 +89,14 @@
     "menus": {
       "view/title": [
         {
+          "command": "lexful.searchDocuments",
+          "when": "view == lexful.documents && lexful.signedIn",
+          "group": "navigation@1"
+        },
+        {
           "command": "lexful.refresh",
           "when": "view == lexful.documents && lexful.signedIn",
-          "group": "navigation"
+          "group": "navigation@2"
         },
         {
           "command": "lexful.signOut",
@@ -110,6 +121,13 @@
         }
       ]
     },
+    "keybindings": [
+      {
+        "command": "lexful.searchDocuments",
+        "key": "ctrl+k l",
+        "mac": "cmd+k l"
+      }
+    ],
     "configuration": {
       "title": "Lexful",
       "properties": {
@@ -125,7 +143,7 @@
     "check": "tsc --noEmit",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts",
+    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts",
     "vscode:prepublish": "npm run check && node esbuild.mjs --production"
   },
   "devDependencies": {

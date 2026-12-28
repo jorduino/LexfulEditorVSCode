@@ -4,6 +4,10 @@ A VS Code extension for working with [Lexful](https://lexful.ai) documents. It l
 
 This is an unofficial project and isn't affiliated with Lexful.
 
+## Search
+
+Click the search icon at the top of the Lexful sidebar, or press <kbd>Cmd</kbd>+<kbd>K</kbd> then <kbd>L</kbd> (<kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>L</kbd> on Windows and Linux). Type words from the document's name, its organization or both, in any order. It doesn't search inside documents.
+
 ## Saving
 
 **Saving a document updates it in Lexful right away.** You'll only be stopped if:
@@ -41,6 +45,7 @@ This repository is public. Don't add API keys, real client documents or real org
 | Buttons, menus, commands and settings | `package.json`, under `contributes` |
 | What the sidebar shows, and its icons | `src/documentTree.ts` |
 | How documents are grouped and sorted | `src/groupByOrganization.ts` |
+| How search matches and ranks documents | `src/searchDocuments.ts` |
 | What happens when you click a document | `openDocument` in `src/extension.ts` |
 | Which markdownlint rules run | `RULES` in `src/linter.ts` |
 | Requests to Lexful | `src/lexfulApi.ts` |
