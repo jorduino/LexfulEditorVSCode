@@ -46,6 +46,7 @@ This repository is public. Don't add API keys, real client documents or real org
 | Requests to Lexful | `src/lexfulApi.ts` |
 | Sign-in prompts and key storage | `src/session.ts` |
 | How VS Code reads and saves documents | `src/lexfulFileSystem.ts` |
+| How images get into the preview | `src/previewImages.ts` |
 | When a save stops to ask | `src/saveCheck.ts` |
 
 ## Commands

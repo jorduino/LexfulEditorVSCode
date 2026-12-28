@@ -110,3 +110,55 @@ test("logs requests without secrets or document text", async (t) => {
   assert.match(text, /GET \/assets\/system.document\/1: OK/);
   assert.doesNotMatch(text, /private-token|private-text|fake-account|fake-id|fake-secret/);
 });
+
+const FILE_ID = "11111111-1111-7111-8111-111111111111";
+const DOCUMENT_ID = "22222222-2222-7222-8222-222222222222";
+const PNG = Buffer.from("\x89PNG\r\n\x1a\nrest", "latin1");
+
+/** A pretend Lexful whose storage server is a separate address, like the real one. */
+function fakeFiles(documentedRouteWorks: boolean) {
+  const log: string[] = [];
+  const tokensSeenByStorage: (string | null)[] = [];
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const fetch = async (input: unknown, init?: RequestInit) => {
+    const url = String(input);
+    const authorization = new Headers(init?.headers).get("authorization");
+    if (url.endsWith("/auth/token")) return json({ jwt: "good" });
+    if (url.startsWith("https://storage.example/")) {
+      tokensSeenByStorage.push(authorization);
+      return new Response(PNG);
+    }
+    assert.equal(authorization, "Bearer good");
+    if (url.endsWith(`/assets/system.document/${DOCUMENT_ID}/files/${FILE_ID}/download`) && documentedRouteWorks) {
+      return json({ presignedDownloadUrl: "https://storage.example/x?signature=private-link" });
+    }
+    return url.includes("/v1/files/") ? new Response(PNG) : json({ message: "Not found" }, 404);
+  };
+  const api = new LexfulApi(credentials, { fetch, log: (line) => log.push(line) });
+  return { api, log, tokensSeenByStorage };
+}
+
+const IMAGE = `https://api.us.lexful.app/v1/files/${FILE_ID}?e=${DOCUMENT_ID}&a=x`;
+
+test("downloads an image without leaking the token or the temporary link", async () => {
+  const { api, log, tokensSeenByStorage } = fakeFiles(true);
+  const image = await api.getImage(IMAGE);
+
+  assert.equal(image.type, "image/png");
+  assert.deepEqual(Buffer.from(image.bytes), PNG);
+  assert.deepEqual(tokensSeenByStorage, [null]);
+  assert.doesNotMatch(log.join("\n"), /private-link|storage\.example/);
+});
+
+test("falls back to the image's own address", async () => {
+  const { api, tokensSeenByStorage } = fakeFiles(false);
+
+  assert.equal((await api.getImage(IMAGE)).type, "image/png");
+  assert.deepEqual(tokensSeenByStorage, []);
+});
+
+test("refuses to download from anywhere but Lexful", async () => {
+  const { api } = fakeFiles(true);
+
+  await assert.rejects(api.getImage(`https://evil.example/v1/files/${FILE_ID}`), /isn't a Lexful image/);
+});

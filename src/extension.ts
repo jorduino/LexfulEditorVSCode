@@ -1,21 +1,30 @@
+import type MarkdownIt from "markdown-it";
 import * as vscode from "vscode";
 import { DocumentTree } from "./documentTree";
 import { LexfulFileSystem } from "./lexfulFileSystem";
 import { registerLinter } from "./linter";
+import { PreviewImages } from "./previewImages";
 import { Session } from "./session";
 import type { DocumentNode } from "./types";
 
+/** What VS Code's Markdown preview looks for, because of "markdown.markdownItPlugins" in package.json. */
+interface MarkdownPreviewAddOn {
+  extendMarkdownIt(markdown: MarkdownIt): MarkdownIt;
+}
+
 /** VS Code calls this once, the first time the extension is needed. It connects all the pieces. */
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+export async function activate(context: vscode.ExtensionContext): Promise<MarkdownPreviewAddOn> {
   // Shows up in the Output panel as "Lexful".
   const log = vscode.window.createOutputChannel("Lexful", { log: true });
   const session = new Session(context.secrets, log);
   const tree = new DocumentTree(session);
+  const images = new PreviewImages(session);
 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
   context.subscriptions.push(
     log,
     new LexfulFileSystem(session).register(),
+    images.register(),
     vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
     command("lexful.signIn", () => session.signIn()),
     command("lexful.signOut", () => session.signOut()),
@@ -30,6 +39,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   registerLinter(context);
 
   await updateSignedIn(session);
+  return { extendMarkdownIt: (markdown) => images.extendMarkdownIt(markdown) };
 }
 
 /** Registers a command that shows its errors to the user. */

@@ -1,8 +1,10 @@
+import { detectImageType, parseImageAddress } from "./imageAddress";
 import type { DocumentSummary, LexfulDocument } from "./types";
 
 const BASE_URL = "https://api.us.lexful.app/v1";
 const PAGE_SIZE = 100;
 const REQUEST_TIMEOUT_MS = 20_000;
+const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 // Lexful tokens last 60 minutes. Renew early so one can't expire mid-request.
 const TOKEN_LIFETIME_MS = 55 * 60 * 1000;
@@ -56,11 +58,15 @@ export class LexfulApi {
   /** Trades the API key for a short-lived token. Also a quick way to check that the key works. */
   async authenticate(): Promise<string> {
     const { accountId, keyId, keySecret } = this.credentials;
-    const body = await this.send<{ jwt?: string }>("/auth/token", {
-      method: "POST",
-      headers: { "X-Account-ID": accountId, "Content-Type": "application/json" },
-      body: JSON.stringify({ id: keyId, secret: keySecret }),
-    });
+    const body = await this.send<{ jwt?: string }>(
+      `${this.baseUrl}/auth/token`,
+      {
+        method: "POST",
+        headers: { "X-Account-ID": accountId, "Content-Type": "application/json" },
+        body: JSON.stringify({ id: keyId, secret: keySecret }),
+      },
+      readJson,
+    );
     if (!body.jwt) {
       // List the field names only. The values could be secret.
       const fields = Object.keys(body).join(", ");
@@ -101,40 +107,81 @@ export class LexfulApi {
     });
   }
 
+  isImageAddress(address: string): boolean {
+    return parseImageAddress(address, this.baseUrl) !== undefined;
+  }
+
+  /** Downloads an image that a document links to. */
+  async getImage(address: string): Promise<{ type: string; bytes: Uint8Array }> {
+    const image = parseImageAddress(address, this.baseUrl);
+    if (!image) {
+      throw new LexfulApiError("This isn't a Lexful image.", 0);
+    }
+
+    let bytes: Uint8Array;
+    try {
+      bytes = await this.downloadAttachment(image.documentId, image.fileId);
+    } catch (error) {
+      this.log(`Trying the image's own address instead. ${error instanceof Error ? error.message : error}`);
+      bytes = await this.call(address.slice(this.baseUrl.length), {}, readImage);
+    }
+
+    const type = detectImageType(bytes);
+    if (!type) {
+      throw new LexfulApiError("The file isn't a type of image the preview can show.", 0);
+    }
+    return { type, bytes };
+  }
+
+  /** Asks Lexful for a temporary link to the file, then downloads it from there. */
+  private async downloadAttachment(documentId: string | undefined, fileId: string): Promise<Uint8Array> {
+    if (!documentId) {
+      throw new LexfulApiError("The image address doesn't say which document it belongs to.", 0);
+    }
+    const { presignedDownloadUrl } = await this.get<{ presignedDownloadUrl: string }>(
+      `/assets/system.document/${documentId}/files/${fileId}/download`,
+    );
+    // The link works for anyone who has it, so it's kept out of the log, and it goes to
+    // a storage server that shouldn't get our token.
+    return this.send(presignedDownloadUrl, {}, readImage, "GET (temporary image link)");
+  }
+
   private get<T>(path: string): Promise<T> {
     return this.call(path, {});
   }
 
-  private async call<T>(path: string, init: RequestInit): Promise<T> {
+  private async call<T>(path: string, init: RequestInit, read: Reader<T> = readJson): Promise<T> {
     try {
-      return await this.callWithToken<T>(path, init);
+      return await this.callWithToken(path, init, read);
     } catch (error) {
       if (!(error instanceof LexfulApiError) || error.status !== 401) {
         throw error;
       }
       // Lexful rejected the token early. Get a new one and try once more.
       this.token = undefined;
-      return this.callWithToken<T>(path, init);
+      return this.callWithToken(path, init, read);
     }
   }
 
-  private async callWithToken<T>(path: string, init: RequestInit): Promise<T> {
+  private async callWithToken<T>(path: string, init: RequestInit, read: Reader<T>): Promise<T> {
     const token =
       this.token && this.token.expiresAt > Date.now() ? this.token.value : await this.authenticate();
-    return this.send<T>(path, {
-      ...init,
-      headers: { ...init.headers, "X-Account-ID": this.credentials.accountId, Authorization: `Bearer ${token}` },
-    });
+    const headers = { ...init.headers, "X-Account-ID": this.credentials.accountId, Authorization: `Bearer ${token}` };
+    return this.send(this.baseUrl + path, { ...init, headers }, read);
   }
 
   /** Sends one request, logs how it went, and gives up if it takes too long. */
-  private async send<T>(path: string, init: RequestInit): Promise<T> {
+  private async send<T>(
+    url: string,
+    init: RequestInit,
+    read: Reader<T>,
     // Log the address and the outcome only. Headers and bodies hold secrets and client data.
-    const name = `${init.method ?? "GET"} ${path}`;
+    name = `${init.method ?? "GET"} ${url.slice(this.baseUrl.length)}`,
+  ): Promise<T> {
     const startedAt = Date.now();
     this.log(`${name}: started`);
     try {
-      const result = await this.withDeadline((signal) => this.request<T>(path, { ...init, signal }));
+      const result = await this.withDeadline((signal) => this.request(url, { ...init, signal }, read));
       this.log(`${name}: OK after ${Date.now() - startedAt} ms`);
       return result;
     } catch (error) {
@@ -163,10 +210,10 @@ export class LexfulApi {
     }
   }
 
-  private async request<T>(path: string, init: RequestInit): Promise<T> {
+  private async request<T>(url: string, init: RequestInit, read: Reader<T>): Promise<T> {
     let response: Response;
     try {
-      response = await this.fetch(this.baseUrl + path, init);
+      response = await this.fetch(url, init);
     } catch (error) {
       // fetch usually just says "fetch failed" and keeps the real reason in `cause`.
       const reason = error instanceof Error ? (error.cause ?? error) : error;
@@ -176,10 +223,28 @@ export class LexfulApi {
       const body = (await response.json().catch(() => undefined)) as { message?: string } | undefined;
       throw new LexfulApiError(`Lexful returned ${response.status}: ${body?.message ?? response.statusText}`, response.status);
     }
-    try {
-      return (await response.json()) as T;
-    } catch {
-      throw new LexfulApiError("Lexful's answer wasn't valid JSON.", response.status);
-    }
+    return read(response);
   }
+}
+
+type Reader<T> = (response: Response) => Promise<T>;
+
+async function readJson<T>(response: Response): Promise<T> {
+  try {
+    return (await response.json()) as T;
+  } catch {
+    throw new LexfulApiError("Lexful's answer wasn't valid JSON.", response.status);
+  }
+}
+
+async function readImage(response: Response): Promise<Uint8Array> {
+  const tooBig = new LexfulApiError(`It's bigger than ${MAX_IMAGE_BYTES / 1024 / 1024} MB.`, 0);
+  if (Number(response.headers.get("content-length")) > MAX_IMAGE_BYTES) {
+    throw tooBig;
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  if (bytes.length > MAX_IMAGE_BYTES) {
+    throw tooBig;
+  }
+  return bytes;
 }

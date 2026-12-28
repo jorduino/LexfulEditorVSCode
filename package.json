@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "jorduino",
   "private": true,
   "repository": {
@@ -20,6 +20,7 @@
     "onFileSystem:lexful"
   ],
   "contributes": {
+    "markdown.markdownItPlugins": true,
     "viewsContainers": {
       "activitybar": [
         {
@@ -124,10 +125,11 @@
     "check": "tsc --noEmit",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts",
+    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts",
     "vscode:prepublish": "npm run check && node esbuild.mjs --production"
   },
   "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.100.0",
     "esbuild": "^0.28.2",

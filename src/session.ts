@@ -25,6 +25,10 @@ export class Session {
     return this.api;
   }
 
+  isLexfulImage(address: string): boolean {
+    return this.api?.isImageAddress(address) ?? false;
+  }
+
   async signIn(): Promise<void> {
     const credentials = await askForCredentials();
     if (!credentials) {
