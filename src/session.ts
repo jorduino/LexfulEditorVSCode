@@ -9,14 +9,17 @@ export class Session {
   private readonly changed = new vscode.EventEmitter<void>();
   readonly onDidChange = this.changed.event;
 
-  constructor(private readonly secrets: vscode.SecretStorage) {}
+  constructor(
+    private readonly secrets: vscode.SecretStorage,
+    private readonly log: vscode.LogOutputChannel,
+  ) {}
 
   /** The API client, or undefined when nobody is signed in. */
   async getApi(): Promise<LexfulApi | undefined> {
     if (!this.api) {
       const saved = await this.secrets.get(SECRET_KEY);
       if (saved) {
-        this.api = new LexfulApi(JSON.parse(saved) as Credentials);
+        this.api = this.createApi(JSON.parse(saved) as Credentials);
       }
     }
     return this.api;
@@ -28,14 +31,23 @@ export class Session {
       return; // The user pressed Escape.
     }
 
-    const api = new LexfulApi(credentials);
-    await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Notification, title: "Signing in to Lexful…" },
-      () => api.authenticate(),
+    const api = this.createApi(credentials);
+    const token = await vscode.window.withProgress(
+      { location: vscode.ProgressLocation.Notification, title: "Signing in to Lexful…", cancellable: true },
+      (_progress, cancellation) =>
+        Promise.race([
+          api.authenticate(),
+          new Promise<undefined>((resolve) => cancellation.onCancellationRequested(() => resolve(undefined))),
+        ]),
     );
+    if (!token) {
+      this.log.info("Sign-in cancelled");
+      return;
+    }
 
     // Only save the key once Lexful has accepted it.
     await this.secrets.store(SECRET_KEY, JSON.stringify(credentials));
+    this.log.info("Signed in");
     this.api = api;
     this.changed.fire();
   }
@@ -44,6 +56,10 @@ export class Session {
     await this.secrets.delete(SECRET_KEY);
     this.api = undefined;
     this.changed.fire();
+  }
+
+  private createApi(credentials: Credentials): LexfulApi {
+    return new LexfulApi(credentials, (message) => this.log.info(message));
   }
 }
 

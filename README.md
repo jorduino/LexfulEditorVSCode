@@ -18,6 +18,8 @@ You'll need your account ID and an API key ID and secret from Lexful.
 
 If VS Code says it can't find `dist/extension.js`, the build didn't run. Run `npm install` and then `npm run build`, and look for an error in either one.
 
+If a request to Lexful fails or hangs, open **View > Output** in the second window and choose **Lexful** from the list. It never includes your key or document text.
+
 ## Credentials
 
 VS Code keeps your API key in its own secret storage, not in this folder, so there's nothing to commit by accident. **Lexful: Sign Out** removes it.

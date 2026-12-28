@@ -2,6 +2,7 @@ import type { DocumentSummary, LexfulDocument } from "./types";
 
 const BASE_URL = "https://api.us.lexful.app/v1";
 const PAGE_SIZE = 100;
+const REQUEST_TIMEOUT_MS = 20_000;
 
 // Lexful tokens last 60 minutes. Renew early so one can't expire mid-request.
 const TOKEN_LIFETIME_MS = 55 * 60 * 1000;
@@ -33,23 +34,23 @@ export class LexfulApi {
 
   constructor(
     private readonly credentials: Credentials,
+    private readonly log: (message: string) => void = () => {},
     private readonly baseUrl = BASE_URL,
+    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
   ) {}
 
   /** Trades the API key for a short-lived token. Also a quick way to check that the key works. */
   async authenticate(): Promise<string> {
     const { accountId, keyId, keySecret } = this.credentials;
-    const response = await this.send("/auth/token", {
+    const body = await this.send<{ token?: string }>("/auth/token", {
       method: "POST",
       headers: { "X-Account-ID": accountId, "Content-Type": "application/json" },
       body: JSON.stringify({ id: keyId, secret: keySecret }),
     });
-
-    const body = (await response.json()) as { token?: string };
     if (!body.token) {
       // List the field names only. The values could be secret.
       const fields = Object.keys(body).join(", ");
-      throw new LexfulApiError(`Lexful's sign-in response had no "token" field. It had: ${fields}`, response.status);
+      throw new LexfulApiError(`Lexful's sign-in response had no "token" field. It had: ${fields}`, 200);
     }
     this.token = { value: body.token, expiresAt: Date.now() + TOKEN_LIFETIME_MS };
     return body.token;
@@ -93,23 +94,64 @@ export class LexfulApi {
   private async getWithToken<T>(path: string): Promise<T> {
     const token =
       this.token && this.token.expiresAt > Date.now() ? this.token.value : await this.authenticate();
-    const response = await this.send(path, {
+    return this.send<T>(path, {
       headers: { "X-Account-ID": this.credentials.accountId, Authorization: `Bearer ${token}` },
     });
-    return (await response.json()) as T;
   }
 
-  private async send(path: string, init: RequestInit): Promise<Response> {
+  /** Sends one request, logs how it went, and gives up if it takes too long. */
+  private async send<T>(path: string, init: RequestInit): Promise<T> {
+    // Log the address and the outcome only. Headers and bodies hold secrets and client data.
+    const name = `${init.method ?? "GET"} ${path}`;
+    const startedAt = Date.now();
+    this.log(`${name}: started`);
+    try {
+      const result = await this.withDeadline((signal) => this.request<T>(path, { ...init, signal }));
+      this.log(`${name}: OK after ${Date.now() - startedAt} ms`);
+      return result;
+    } catch (error) {
+      this.log(`${name}: failed after ${Date.now() - startedAt} ms. ${error instanceof Error ? error.message : error}`);
+      throw error;
+    }
+  }
+
+  /**
+   * VS Code does its own proxy and certificate work before a request goes out, and
+   * that part ignores the abort signal. So stop waiting ourselves, whatever fetch does.
+   */
+  private async withDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        reject(new LexfulApiError(`Lexful didn't answer within ${this.timeoutMs / 1000} seconds.`, 0));
+        controller.abort();
+      }, this.timeoutMs);
+    });
+    try {
+      return await Promise.race([run(controller.signal), deadline]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async request<T>(path: string, init: RequestInit): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(this.baseUrl + path, { ...init, signal: AbortSignal.timeout(30_000) });
+      response = await fetch(this.baseUrl + path, init);
     } catch (error) {
-      throw new LexfulApiError(`Couldn't reach Lexful: ${error instanceof Error ? error.message : error}`, 0);
+      // fetch usually just says "fetch failed" and keeps the real reason in `cause`.
+      const reason = error instanceof Error ? (error.cause ?? error) : error;
+      throw new LexfulApiError(`Couldn't reach Lexful: ${reason instanceof Error ? reason.message : reason}`, 0);
     }
     if (!response.ok) {
       const body = (await response.json().catch(() => undefined)) as { message?: string } | undefined;
       throw new LexfulApiError(`Lexful returned ${response.status}: ${body?.message ?? response.statusText}`, response.status);
     }
-    return response;
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new LexfulApiError("Lexful's answer wasn't valid JSON.", response.status);
+    }
   }
 }

@@ -8,11 +8,14 @@ import type { DocumentNode } from "./types";
 
 /** VS Code calls this once, the first time the extension is needed. It connects all the pieces. */
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const session = new Session(context.secrets);
+  // Shows up in the Output panel as "Lexful".
+  const log = vscode.window.createOutputChannel("Lexful", { log: true });
+  const session = new Session(context.secrets, log);
   const tree = new DocumentTree(session);
 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
   context.subscriptions.push(
+    log,
     vscode.workspace.registerFileSystemProvider(SCHEME, new LexfulFileSystem(session), {
       isCaseSensitive: true,
       isReadonly: true,
