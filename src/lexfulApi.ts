@@ -13,6 +13,13 @@ export interface Credentials {
   keySecret: string;
 }
 
+export interface LexfulApiOptions {
+  fetch?: typeof globalThis.fetch;
+  log?: (message: string) => void;
+  baseUrl?: string;
+  timeoutMs?: number;
+}
+
 interface Page<T> {
   items: T[];
   total: number;
@@ -31,29 +38,36 @@ export class LexfulApiError extends Error {
 /** Every request to Lexful goes through here. Nothing in this file knows about VS Code. */
 export class LexfulApi {
   private token: { value: string; expiresAt: number } | undefined;
+  private readonly fetch: typeof globalThis.fetch;
+  private readonly log: (message: string) => void;
+  private readonly baseUrl: string;
+  private readonly timeoutMs: number;
 
   constructor(
     private readonly credentials: Credentials,
-    private readonly log: (message: string) => void = () => {},
-    private readonly baseUrl = BASE_URL,
-    private readonly timeoutMs = REQUEST_TIMEOUT_MS,
-  ) {}
+    options: LexfulApiOptions = {},
+  ) {
+    this.fetch = options.fetch ?? globalThis.fetch;
+    this.log = options.log ?? (() => {});
+    this.baseUrl = options.baseUrl ?? BASE_URL;
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+  }
 
   /** Trades the API key for a short-lived token. Also a quick way to check that the key works. */
   async authenticate(): Promise<string> {
     const { accountId, keyId, keySecret } = this.credentials;
-    const body = await this.send<{ token?: string }>("/auth/token", {
+    const body = await this.send<{ jwt?: string }>("/auth/token", {
       method: "POST",
       headers: { "X-Account-ID": accountId, "Content-Type": "application/json" },
       body: JSON.stringify({ id: keyId, secret: keySecret }),
     });
-    if (!body.token) {
+    if (!body.jwt) {
       // List the field names only. The values could be secret.
       const fields = Object.keys(body).join(", ");
-      throw new LexfulApiError(`Lexful's sign-in response had no "token" field. It had: ${fields}`, 200);
+      throw new LexfulApiError(`Lexful's sign-in response had no "jwt" field. It had: ${fields}`, 200);
     }
-    this.token = { value: body.token, expiresAt: Date.now() + TOKEN_LIFETIME_MS };
-    return body.token;
+    this.token = { value: body.jwt, expiresAt: Date.now() + TOKEN_LIFETIME_MS };
+    return body.jwt;
   }
 
   /** Every document in the account, however many pages that takes. */
@@ -116,8 +130,8 @@ export class LexfulApi {
   }
 
   /**
-   * VS Code does its own proxy and certificate work before a request goes out, and
-   * that part ignores the abort signal. So stop waiting ourselves, whatever fetch does.
+   * Not every version of fetch stops when it's told to (see directFetch in session.ts),
+   * so stop waiting ourselves, whatever fetch does.
    */
   private async withDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const controller = new AbortController();
@@ -138,7 +152,7 @@ export class LexfulApi {
   private async request<T>(path: string, init: RequestInit): Promise<T> {
     let response: Response;
     try {
-      response = await fetch(this.baseUrl + path, init);
+      response = await this.fetch(this.baseUrl + path, init);
     } catch (error) {
       // fetch usually just says "fetch failed" and keeps the real reason in `cause`.
       const reason = error instanceof Error ? (error.cause ?? error) : error;

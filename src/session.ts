@@ -59,8 +59,18 @@ export class Session {
   }
 
   private createApi(credentials: Credentials): LexfulApi {
-    return new LexfulApi(credentials, (message) => this.log.info(message));
+    return new LexfulApi(credentials, { fetch: directFetch(), log: (message) => this.log.info(message) });
   }
+}
+
+/**
+ * VS Code replaces `fetch` with a version that adds proxy and certificate support, and
+ * on some machines that version hangs forever. VS Code keeps the original under this
+ * undocumented name, so use it when it's there. The catch is that it won't work on a
+ * network that can only reach the internet through a proxy.
+ */
+function directFetch(): typeof fetch {
+  return (globalThis as { __vscodeOriginalFetch?: typeof fetch }).__vscodeOriginalFetch ?? fetch;
 }
 
 async function askForCredentials(): Promise<Credentials | undefined> {

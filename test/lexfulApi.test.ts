@@ -19,14 +19,14 @@ async function fakeLexful(t: TestContext, handle: (url: URL, request: IncomingMe
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => server.close());
   const { port } = server.address() as AddressInfo;
-  return { api: new LexfulApi(credentials, (line) => log.push(line), `http://127.0.0.1:${port}`), requests, log };
+  return { api: new LexfulApi(credentials, { log: (line) => log.push(line), baseUrl: `http://127.0.0.1:${port}` }), requests, log };
 }
 
 test("loads every page and signs in only once", async (t) => {
   const all = Array.from({ length: 250 }, (_, index) => ({ id: String(index) }));
   const { api, requests } = await fakeLexful(t, (url, request) => {
     if (url.pathname === "/auth/token") {
-      return { body: { token: "good" } };
+      return { body: { jwt: "good" } };
     }
     assert.equal(request.headers.authorization, "Bearer good");
     assert.equal(request.headers["x-account-id"], "fake-account");
@@ -44,7 +44,7 @@ test("gets a new token when Lexful rejects the old one", async (t) => {
   let issued = 0;
   const { api } = await fakeLexful(t, (url, request) => {
     if (url.pathname === "/auth/token") {
-      return { body: { token: `token-${++issued}` } };
+      return { body: { jwt: `token-${++issued}` } };
     }
     return request.headers.authorization === "Bearer token-2"
       ? { body: { id: "1", content: "# Hi" } }
@@ -56,7 +56,7 @@ test("gets a new token when Lexful rejects the old one", async (t) => {
 
 test("gives up after one retry", async (t) => {
   const { api, requests } = await fakeLexful(t, (url) =>
-    url.pathname === "/auth/token" ? { body: { token: "bad" } } : { status: 401, body: { message: "Unauthorized" } },
+    url.pathname === "/auth/token" ? { body: { jwt: "bad" } } : { status: 401, body: { message: "Unauthorized" } },
   );
 
   await assert.rejects(api.getDocument("1"), /Lexful returned 401: Unauthorized/);
@@ -73,16 +73,15 @@ test("names the fields it got when the token is missing, but not their values", 
   });
 });
 
-test("gives up even when fetch ignores being told to stop", async (t) => {
-  t.mock.method(globalThis, "fetch", () => new Promise(() => {}));
-  const api = new LexfulApi(credentials, () => {}, "http://127.0.0.1:1", 50);
+test("gives up even when fetch ignores being told to stop", async () => {
+  const api = new LexfulApi(credentials, { fetch: () => new Promise(() => {}), timeoutMs: 50 });
 
   await assert.rejects(api.authenticate(), /didn't answer within/);
 });
 
 test("logs requests without secrets or document text", async (t) => {
   const { api, log } = await fakeLexful(t, (url) =>
-    url.pathname === "/auth/token" ? { body: { token: "private-token" } } : { body: { id: "1", content: "private-text" } },
+    url.pathname === "/auth/token" ? { body: { jwt: "private-token" } } : { body: { id: "1", content: "private-text" } },
   );
   await api.getDocument("1");
 
