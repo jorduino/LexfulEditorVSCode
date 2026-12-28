@@ -10,6 +10,7 @@ const RULES: Configuration = {
   MD012: false, // Extra blank lines are real spacing in Lexful's web editor.
   MD013: false, // Line length. The markdownlint extension turns this off too.
   MD047: false, // Lexful's web editor removes the newline at the end of the file.
+  MD051: { ignored_pattern: "lexful:" }, // Lexful's own links look like broken links to a heading.
 };
 
 const TYPING_DELAY_MS = 300;
