@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "publisher": "jorduino",
   "private": true,
   "repository": {

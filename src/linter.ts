@@ -115,7 +115,8 @@ function toDiagnostic(lines: string[], problem: Problem): vscode.Diagnostic {
   const [id = "markdownlint"] = problem.ruleNames;
   const detail = problem.errorDetail ? ` [${problem.errorDetail}]` : "";
   const diagnostic = new vscode.Diagnostic(range, problem.ruleDescription + detail, vscode.DiagnosticSeverity.Warning);
-  diagnostic.source = "markdownlint";
+  // Not "markdownlint": that extension would think these are its own, and offer fixes that don't work here.
+  diagnostic.source = "Lexful";
   diagnostic.code = problem.ruleInformation
     ? { value: id, target: vscode.Uri.parse(problem.ruleInformation) }
     : id;
