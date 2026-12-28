@@ -179,12 +179,14 @@
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts test/checkSummary.test.ts test/fixMarkdown.test.ts",
+    "package": "vsce package --skip-license",
     "vscode:prepublish": "npm run check && node esbuild.mjs --production"
   },
   "devDependencies": {
     "@types/markdown-it": "^14.2.0",
     "@types/node": "^22.20.8",
     "@types/vscode": "^1.100.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "markdownlint": "^0.42.2",
     "tsx": "^4.23.16",

@@ -30,7 +30,22 @@ If one rule causes most of the noise, turn it off in `RULES` in `src/linter.ts`.
 
 In each case your edits stay in the editor. VS Code settings that change files as they save, such as format on save, apply here too.
 
-## Run it
+## Install it
+
+1. Download the `.vsix` file from the [latest release](https://github.com/jorduino/LexfulEditorVSCode/releases/latest).
+2. In VS Code, open the Extensions view, click `...` at the top and choose **Install from VSIX**. Pick the file you downloaded.
+3. Click the Lexful icon in the activity bar, then **Sign In**. You'll need your account ID and your own API key ID and secret from Lexful.
+
+To update, install the newer `.vsix` the same way. VS Code won't update it for you.
+
+## Publish a new version
+
+1. Change the version with `npm version patch --no-git-tag-version` (or `minor` for something new).
+2. Commit and push to `main`.
+
+GitHub then tests it, builds the `.vsix` and publishes a release. If the version hasn't changed, it only runs the tests.
+
+## Run it from the source
 
 You need [Node.js](https://nodejs.org) 22 or newer and VS Code 1.100 or newer.
 
@@ -74,4 +89,4 @@ This repository is public. Don't add API keys, real client documents or real org
 | --- | --- |
 | `npm run check` | Looks for type errors |
 | `npm test` | Runs the tests against a pretend Lexful |
-| `npx @vscode/vsce package --skip-license` | Builds a `.vsix` file you can share and install |
+| `npm run package` | Builds the `.vsix` file on your own computer |
