@@ -92,24 +92,38 @@ export class LexfulApi {
     return this.get(`/assets/system.document/${encodeURIComponent(id)}`);
   }
 
-  private async get<T>(path: string): Promise<T> {
+  /** Replaces a document's Markdown and leaves its other fields alone. */
+  async updateContent(id: string, content: string): Promise<void> {
+    await this.call(`/assets/system.document/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  private get<T>(path: string): Promise<T> {
+    return this.call(path, {});
+  }
+
+  private async call<T>(path: string, init: RequestInit): Promise<T> {
     try {
-      return await this.getWithToken<T>(path);
+      return await this.callWithToken<T>(path, init);
     } catch (error) {
       if (!(error instanceof LexfulApiError) || error.status !== 401) {
         throw error;
       }
       // Lexful rejected the token early. Get a new one and try once more.
       this.token = undefined;
-      return this.getWithToken<T>(path);
+      return this.callWithToken<T>(path, init);
     }
   }
 
-  private async getWithToken<T>(path: string): Promise<T> {
+  private async callWithToken<T>(path: string, init: RequestInit): Promise<T> {
     const token =
       this.token && this.token.expiresAt > Date.now() ? this.token.value : await this.authenticate();
     return this.send<T>(path, {
-      headers: { "X-Account-ID": this.credentials.accountId, Authorization: `Bearer ${token}` },
+      ...init,
+      headers: { ...init.headers, "X-Account-ID": this.credentials.accountId, Authorization: `Bearer ${token}` },
     });
   }
 

@@ -7,13 +7,17 @@ import { LexfulApi } from "../src/lexfulApi";
 const credentials = { accountId: "fake-account", keyId: "fake-id", keySecret: "fake-secret" };
 
 /** Starts a pretend Lexful on this computer, so tests never touch the real one. */
-async function fakeLexful(t: TestContext, handle: (url: URL, request: IncomingMessage) => { status?: number; body: unknown }) {
+async function fakeLexful(t: TestContext, handle: (url: URL, request: IncomingMessage, body: string) => { status?: number; body: unknown }) {
   const requests: string[] = [];
   const log: string[] = [];
-  const server = createServer((request: IncomingMessage, response: ServerResponse) => {
+  const server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
+    let sent = "";
+    for await (const chunk of request) {
+      sent += chunk;
+    }
     const url = new URL(request.url ?? "/", "http://localhost");
     requests.push(`${request.method} ${url.pathname}`);
-    const { status = 200, body } = handle(url, request);
+    const { status = 200, body } = handle(url, request, sent);
     response.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify(body));
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -52,6 +56,23 @@ test("gets a new token when Lexful rejects the old one", async (t) => {
   });
 
   assert.equal((await api.getDocument("1")).content, "# Hi");
+});
+
+test("saves only the content", async (t) => {
+  let received: unknown;
+  const { api, requests } = await fakeLexful(t, (url, request, body) => {
+    if (url.pathname === "/auth/token") {
+      return { body: { jwt: "good" } };
+    }
+    received = JSON.parse(body);
+    assert.equal(request.headers["content-type"], "application/json");
+    assert.equal(request.headers.authorization, "Bearer good");
+    return { body: { id: "1" } };
+  });
+  await api.updateContent("1", "# Héllo\n\n&nbsp;");
+
+  assert.deepEqual(received, { content: "# Héllo\n\n&nbsp;" });
+  assert.equal(requests.at(-1), "PATCH /assets/system.document/1");
 });
 
 test("gives up after one retry", async (t) => {

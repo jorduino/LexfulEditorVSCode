@@ -4,7 +4,15 @@ A VS Code extension for working with [Lexful](https://lexful.ai) documents. It l
 
 This is an unofficial project and isn't affiliated with Lexful.
 
-**Documents are read-only for now.** Saving is the next step.
+## Saving
+
+**Saving a document updates it in Lexful right away.** You'll only be stopped if:
+
+- someone else changed the document after you opened it
+- you're about to save an empty document over one that had content
+- auto-save tried to save it, because unfinished edits shouldn't go live
+
+In each case your edits stay in the editor. VS Code settings that change files as they save, such as format on save, apply here too.
 
 ## Run it
 
@@ -37,7 +45,8 @@ This repository is public. Don't add API keys, real client documents or real org
 | Which markdownlint rules run | `RULES` in `src/linter.ts` |
 | Requests to Lexful | `src/lexfulApi.ts` |
 | Sign-in prompts and key storage | `src/session.ts` |
-| How VS Code reads documents (and later, saves them) | `src/lexfulFileSystem.ts` |
+| How VS Code reads and saves documents | `src/lexfulFileSystem.ts` |
+| When a save stops to ask | `src/saveCheck.ts` |
 
 ## Commands
 

@@ -1,6 +1,5 @@
 import * as vscode from "vscode";
 import { DocumentTree } from "./documentTree";
-import { SCHEME } from "./documentUri";
 import { LexfulFileSystem } from "./lexfulFileSystem";
 import { registerLinter } from "./linter";
 import { Session } from "./session";
@@ -16,10 +15,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
   context.subscriptions.push(
     log,
-    vscode.workspace.registerFileSystemProvider(SCHEME, new LexfulFileSystem(session), {
-      isCaseSensitive: true,
-      isReadonly: true,
-    }),
+    new LexfulFileSystem(session).register(),
     vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
     command("lexful.signIn", () => session.signIn()),
     command("lexful.signOut", () => session.signOut()),
