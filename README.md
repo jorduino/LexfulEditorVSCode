@@ -20,6 +20,10 @@ Click the checklist icon at the top of the sidebar, or on an organization, to ru
 
 If one rule causes most of the noise, turn it off in `RULES` in `src/linter.ts`.
 
+## Links between documents
+
+Links that Lexful's web editor makes to other documents work here too: <kbd>Cmd</kbd>+click them in the editor, or click them in the preview. The first time you use one, VS Code may ask if the extension can open it. Links to anything other than a document open in your browser.
+
 ## Saving
 
 **Saving a document updates it in Lexful right away.** You'll only be stopped if:
@@ -36,7 +40,7 @@ In each case your edits stay in the editor. VS Code settings that change files a
 2. In VS Code, open the Extensions view, click `...` at the top and choose **Install from VSIX**. Pick the file you downloaded.
 3. Click the Lexful icon in the activity bar, then **Sign In**. You'll need your account ID and your own API key ID and secret from Lexful.
 
-To update, install the newer `.vsix` the same way. VS Code won't update it for you.
+After that, the extension checks GitHub once a day and offers new versions. It only installs one if you click **Update**. You can also run **Lexful: Check for Updates**, or turn the daily check off with the `lexful.checkForUpdates` setting.
 
 ## Publish a new version
 
@@ -75,6 +79,8 @@ This repository is public. Don't add API keys, real client documents or real org
 | How search matches and ranks documents | `src/searchDocuments.ts` |
 | What happens when you click a document | `openDocument` in `src/extension.ts` |
 | Which markdownlint rules run | `RULES` in `src/linter.ts` |
+| Links between documents | `src/lexfulLinks.ts` |
+| Update checks | `src/updater.ts` |
 | Fixes for Markdown problems | `src/markdownFixes.ts` |
 | Checking many documents at once | `src/documentCheck.ts` |
 | Requests to Lexful | `src/lexfulApi.ts` |

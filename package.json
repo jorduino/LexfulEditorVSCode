@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.6.2",
+  "version": "0.7.0",
   "publisher": "jorduino",
   "private": true,
   "repository": {
@@ -92,6 +92,11 @@
         "enablement": "lexful.hasCheckResults"
       },
       {
+        "command": "lexful.checkForUpdates",
+        "title": "Check for Updates",
+        "category": "Lexful"
+      },
+      {
         "command": "lexful.openDocument",
         "title": "Open Document",
         "category": "Lexful"
@@ -170,6 +175,12 @@
           "type": "boolean",
           "default": true,
           "description": "Open the Markdown preview beside a document when you open it from the Lexful sidebar."
+        },
+        "lexful.checkForUpdates": {
+          "type": "boolean",
+          "default": true,
+          "scope": "application",
+          "description": "Check GitHub once a day for a new version of this extension. It always asks before installing one."
         }
       }
     }
@@ -178,7 +189,7 @@
     "check": "tsc --noEmit",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts test/checkSummary.test.ts test/fixMarkdown.test.ts",
+    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts test/checkSummary.test.ts test/fixMarkdown.test.ts test/linkAddress.test.ts test/release.test.ts",
     "package": "vsce package --skip-license",
     "vscode:prepublish": "npm run check && node esbuild.mjs --production"
   },

@@ -5,12 +5,14 @@ import { DocumentList } from "./documentList";
 import { DocumentTree } from "./documentTree";
 import { toUri } from "./documentUri";
 import { LexfulFileSystem } from "./lexfulFileSystem";
+import { LexfulLinks } from "./lexfulLinks";
 import { Linter } from "./linter";
 import { MarkdownFixes, fixActiveDocument } from "./markdownFixes";
 import { PreviewImages } from "./previewImages";
 import { pickDocument } from "./searchBox";
 import { Session } from "./session";
 import type { DocumentNode, OrganizationNode } from "./types";
+import { Updater } from "./updater";
 
 /** What VS Code's Markdown preview looks for, because of "markdown.markdownItPlugins" in package.json. */
 interface MarkdownPreviewAddOn {
@@ -27,12 +29,16 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
   const linter = new Linter();
   const check = new DocumentCheck(session, list, linter, log);
   const images = new PreviewImages(session);
+  const links = new LexfulLinks(context.extension.id, session, list, openDocument);
+  const updater = new Updater(context, log);
 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
   context.subscriptions.push(
     log,
     new LexfulFileSystem(session).register(),
     images.register(),
+    links.register(),
+    updater.register(),
     linter.register(),
     new MarkdownFixes().register(),
     vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
@@ -54,13 +60,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
     command("lexful.checkDocuments", (node?: OrganizationNode) => check.run(node)),
     command("lexful.clearCheckResults", () => check.clear()),
     command("lexful.fixDocument", fixActiveDocument),
+    command("lexful.checkForUpdates", () => updater.checkNow()),
     command("lexful.openDocument", openDocument),
     command("lexful.openInBrowser", openInBrowser),
     session.onDidChange(() => updateSignedIn(session)),
   );
 
   await updateSignedIn(session);
-  return { extendMarkdownIt: (markdown) => images.extendMarkdownIt(markdown) };
+  return { extendMarkdownIt: (markdown) => links.extendMarkdownIt(images.extendMarkdownIt(markdown)) };
 }
 
 /** Registers a command that shows its errors to the user. */

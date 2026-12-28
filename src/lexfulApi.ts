@@ -135,6 +135,14 @@ export class LexfulApi {
     return this.get(`/assets/system.document/${encodeURIComponent(id)}`);
   }
 
+  /** The web page for anything in Lexful, such as a contact. */
+  async getAssetPage(type: string, id: string): Promise<string | undefined> {
+    const asset = await this.get<{ metadata?: { app_url?: string } }>(
+      `/assets/${encodeURIComponent(type)}/${encodeURIComponent(id)}`,
+    );
+    return asset.metadata?.app_url;
+  }
+
   /** Replaces a document's Markdown and leaves its other fields alone. */
   async updateContent(id: string, content: string): Promise<void> {
     await this.call(`/assets/system.document/${encodeURIComponent(id)}`, {
@@ -236,7 +244,7 @@ export class LexfulApi {
   }
 
   /**
-   * Not every version of fetch stops when it's told to (see directFetch in session.ts),
+   * Not every version of fetch stops when it's told to (see directFetch.ts),
    * so stop waiting ourselves, whatever fetch does.
    */
   private async withDeadline<T>(run: (signal: AbortSignal) => Promise<T>): Promise<T> {
