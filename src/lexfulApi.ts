@@ -2,7 +2,9 @@ import { detectImageType, parseImageAddress } from "./imageAddress";
 import type { DocumentSummary, LexfulDocument } from "./types";
 
 const BASE_URL = "https://api.us.lexful.app/v1";
-const PAGE_SIZE = 100;
+const LIST_PAGE_SIZE = 100;
+const TEXT_PAGE_SIZE = 25; // Smaller, because these pages include each document's text.
+const PARALLEL_REQUESTS = 5;
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
@@ -77,22 +79,56 @@ export class LexfulApi {
     return body.jwt;
   }
 
-  /** Every document in the account, however many pages that takes. */
+  /** Every document in the account, without its text. */
   async listDocuments(): Promise<DocumentSummary[]> {
     const documents: DocumentSummary[] = [];
-    let total = Infinity;
-
-    while (documents.length < total) {
-      const page = await this.get<Page<DocumentSummary>>(
-        `/assets/system.document?limit=${PAGE_SIZE}&offset=${documents.length}&sort=created_at&order=ASC`,
-      );
-      if (page.items.length === 0) {
-        break; // Documents were deleted while we were paging.
-      }
+    for await (const page of this.pages<DocumentSummary>(LIST_PAGE_SIZE)) {
       documents.push(...page.items);
-      total = page.total;
     }
     return documents;
+  }
+
+  /** Documents with their text, a batch at a time. Leave out the organization to get all of them. */
+  async *readDocuments(organizationId?: string): AsyncGenerator<{ documents: LexfulDocument[]; total: number }> {
+    const filter = organizationId ? `&organization_id=${encodeURIComponent(organizationId)}` : "";
+    for await (const { items, total } of this.pages<DocumentSummary & { content?: string | null }>(
+      TEXT_PAGE_SIZE,
+      `&fields=*${filter}`, // Lists leave the text out unless you ask for every field.
+    )) {
+      const hasText = items.some((item) => typeof item.content === "string");
+      yield {
+        documents: hasText
+          ? items.map((item) => ({ ...item, content: item.content ?? "" }))
+          : await this.readOneByOne(items),
+        total,
+      };
+    }
+  }
+
+  /** The slower way, in case a list comes back without any text. */
+  private async readOneByOne(items: DocumentSummary[]): Promise<LexfulDocument[]> {
+    const documents: LexfulDocument[] = [];
+    for (let start = 0; start < items.length; start += PARALLEL_REQUESTS) {
+      const batch = items.slice(start, start + PARALLEL_REQUESTS);
+      documents.push(...(await Promise.all(batch.map((item) => this.getDocument(item.id)))));
+    }
+    return documents.map((document) => ({ ...document, content: document.content ?? "" }));
+  }
+
+  private async *pages<T>(pageSize: number, extra = ""): AsyncGenerator<Page<T>> {
+    let offset = 0;
+    let total = Infinity;
+    while (offset < total) {
+      const page = await this.get<Page<T>>(
+        `/assets/system.document?limit=${pageSize}&offset=${offset}&sort=created_at&order=ASC${extra}`,
+      );
+      if (page.items.length === 0) {
+        return; // Documents were deleted while we were paging.
+      }
+      yield page;
+      offset += page.items.length;
+      total = page.total;
+    }
   }
 
   getDocument(id: string): Promise<LexfulDocument> {

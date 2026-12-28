@@ -1,14 +1,15 @@
 import type MarkdownIt from "markdown-it";
 import * as vscode from "vscode";
+import { DocumentCheck } from "./documentCheck";
 import { DocumentList } from "./documentList";
 import { DocumentTree } from "./documentTree";
 import { toUri } from "./documentUri";
 import { LexfulFileSystem } from "./lexfulFileSystem";
-import { registerLinter } from "./linter";
+import { Linter } from "./linter";
 import { PreviewImages } from "./previewImages";
 import { pickDocument } from "./searchBox";
 import { Session } from "./session";
-import type { DocumentNode } from "./types";
+import type { DocumentNode, OrganizationNode } from "./types";
 
 /** What VS Code's Markdown preview looks for, because of "markdown.markdownItPlugins" in package.json. */
 interface MarkdownPreviewAddOn {
@@ -22,6 +23,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
   const session = new Session(context.secrets, log);
   const list = new DocumentList(session);
   const tree = new DocumentTree(list);
+  const linter = new Linter();
+  const check = new DocumentCheck(session, list, linter, log);
   const images = new PreviewImages(session);
 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
@@ -29,6 +32,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
     log,
     new LexfulFileSystem(session).register(),
     images.register(),
+    linter.register(),
     vscode.window.createTreeView("lexful.documents", { treeDataProvider: tree, showCollapseAll: true }),
     command("lexful.signIn", () => session.signIn()),
     command("lexful.signOut", () => session.signOut()),
@@ -45,11 +49,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
         await openDocument(toUri(document));
       }
     }),
+    command("lexful.checkDocuments", (node?: OrganizationNode) => check.run(node)),
+    command("lexful.clearCheckResults", () => check.clear()),
     command("lexful.openDocument", openDocument),
     command("lexful.openInBrowser", openInBrowser),
     session.onDidChange(() => updateSignedIn(session)),
   );
-  registerLinter(context);
 
   await updateSignedIn(session);
   return { extendMarkdownIt: (markdown) => images.extendMarkdownIt(markdown) };

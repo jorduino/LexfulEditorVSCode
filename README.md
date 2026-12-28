@@ -8,6 +8,12 @@ This is an unofficial project and isn't affiliated with Lexful.
 
 Click the search icon at the top of the Lexful sidebar, or press <kbd>Cmd</kbd>+<kbd>K</kbd> then <kbd>L</kbd> (<kbd>Ctrl</kbd>+<kbd>K</kbd> then <kbd>L</kbd> on Windows and Linux). Type words from the document's name, its organization or both, in any order. It doesn't search inside documents.
 
+## Check many documents at once
+
+Click the checklist icon at the top of the sidebar, or on an organization, to run markdownlint on every document in it. Problems appear in VS Code's Problems panel, and clicking one opens the document at that line. This only reads documents and never changes them.
+
+If one rule causes most of the noise, turn it off in `RULES` in `src/linter.ts`.
+
 ## Saving
 
 **Saving a document updates it in Lexful right away.** You'll only be stopped if:
@@ -48,6 +54,7 @@ This repository is public. Don't add API keys, real client documents or real org
 | How search matches and ranks documents | `src/searchDocuments.ts` |
 | What happens when you click a document | `openDocument` in `src/extension.ts` |
 | Which markdownlint rules run | `RULES` in `src/linter.ts` |
+| Checking many documents at once | `src/documentCheck.ts` |
 | Requests to Lexful | `src/lexfulApi.ts` |
 | Sign-in prompts and key storage | `src/session.ts` |
 | How VS Code reads and saves documents | `src/lexfulFileSystem.ts` |

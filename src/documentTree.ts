@@ -35,6 +35,7 @@ export class DocumentTree implements vscode.TreeDataProvider<TreeNode> {
       item.id = node.id;
       item.description = String(node.documents.length);
       item.iconPath = new vscode.ThemeIcon("organization");
+      item.contextValue = "organization"; // package.json uses this to show the Check button.
       return item;
     }
 

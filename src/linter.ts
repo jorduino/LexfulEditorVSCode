@@ -15,47 +15,81 @@ const RULES: Configuration = {
 const TYPING_DELAY_MS = 300;
 
 /** Underlines Markdown problems in Lexful documents and lists them in the Problems panel. */
-export function registerLinter(context: vscode.ExtensionContext): void {
-  const diagnostics = vscode.languages.createDiagnosticCollection("lexful-markdownlint");
-  const timers = new Map<string, NodeJS.Timeout>();
+export class Linter {
+  private readonly diagnostics = vscode.languages.createDiagnosticCollection("lexful-markdownlint");
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** What the last check of many documents found, so closing a document doesn't lose it. */
+  private readonly checked = new Map<string, vscode.Diagnostic[]>();
 
-  const schedule = (document: vscode.TextDocument, delay: number) => {
+  register(): vscode.Disposable {
+    vscode.workspace.textDocuments.forEach((document) => this.schedule(document, 0));
+    return vscode.Disposable.from(
+      this.diagnostics,
+      vscode.workspace.onDidOpenTextDocument((document) => this.schedule(document, 0)),
+      vscode.workspace.onDidChangeTextDocument(({ document }) => this.schedule(document, TYPING_DELAY_MS)),
+      vscode.workspace.onDidSaveTextDocument((document) => this.schedule(document, 0)),
+      vscode.workspace.onDidCloseTextDocument(({ uri }) => {
+        clearTimeout(this.timers.get(uri.toString()));
+        this.timers.delete(uri.toString());
+        this.diagnostics.set(uri, this.checked.get(uri.toString()));
+      }),
+    );
+  }
+
+  /** Checks a document that doesn't have to be open, and returns the problems it found. */
+  async check(uri: vscode.Uri, text: string): Promise<vscode.Diagnostic[]> {
+    const problems = await findProblems(text);
+    this.checked.set(uri.toString(), problems);
+    // An open document already shows its own problems, which include your unsaved edits.
+    if (!findOpenDocument(uri)) {
+      this.diagnostics.set(uri, problems);
+    }
+    return problems;
+  }
+
+  /** Forgets the last check. Open documents keep showing their own problems. */
+  clearChecked(): void {
+    this.checked.clear();
+    this.diagnostics.clear();
+    vscode.workspace.textDocuments.forEach((document) => this.schedule(document, 0));
+  }
+
+  private schedule(document: vscode.TextDocument, delay: number): void {
     if (document.uri.scheme !== SCHEME || document.languageId !== "markdown") {
       return;
     }
     const key = document.uri.toString();
-    clearTimeout(timers.get(key));
-    timers.set(key, setTimeout(() => void run(document), delay));
-  };
+    clearTimeout(this.timers.get(key));
+    this.timers.set(key, setTimeout(() => void this.run(document), delay));
+  }
 
-  const run = async (document: vscode.TextDocument) => {
+  private async run(document: vscode.TextDocument): Promise<void> {
     const version = document.version;
-    const problems = await findProblems(document);
-    if (!document.isClosed && document.version === version) {
-      diagnostics.set(document.uri, problems);
+    const problems = await findProblems(document.getText());
+    if (document.isClosed || document.version !== version) {
+      return;
     }
-  };
-
-  context.subscriptions.push(
-    diagnostics,
-    vscode.workspace.onDidOpenTextDocument((document) => schedule(document, 0)),
-    vscode.workspace.onDidChangeTextDocument(({ document }) => schedule(document, TYPING_DELAY_MS)),
-    vscode.workspace.onDidCloseTextDocument(({ uri }) => {
-      clearTimeout(timers.get(uri.toString()));
-      timers.delete(uri.toString());
-      diagnostics.delete(uri);
-    }),
-  );
-  vscode.workspace.textDocuments.forEach((document) => schedule(document, 0));
+    this.diagnostics.set(document.uri, problems);
+    const key = document.uri.toString();
+    if (this.checked.has(key) && !document.isDirty) {
+      this.checked.set(key, problems);
+    }
+  }
 }
 
-function findProblems(document: vscode.TextDocument): Promise<vscode.Diagnostic[]> {
-  return new Promise((resolve) => {
-    lint({ strings: { document: document.getText() }, config: RULES }, (error, results) => {
+function findOpenDocument(uri: vscode.Uri): vscode.TextDocument | undefined {
+  return vscode.workspace.textDocuments.find((document) => document.uri.toString() === uri.toString());
+}
+
+function findProblems(text: string): Promise<vscode.Diagnostic[]> {
+  const lines = text.split(/\r\n|\r|\n/);
+  return new Promise((resolve, reject) => {
+    lint({ strings: { document: text }, config: RULES }, (error, results) => {
       if (error) {
-        console.error("markdownlint failed", error);
+        reject(error);
+      } else {
+        resolve((results?.document ?? []).map((problem) => toDiagnostic(lines, problem)));
       }
-      resolve((results?.document ?? []).map((problem) => toDiagnostic(document, problem)));
     });
   });
 }
@@ -69,13 +103,13 @@ type Problem = {
   errorRange: number[] | null;
 };
 
-function toDiagnostic(document: vscode.TextDocument, problem: Problem): vscode.Diagnostic {
+function toDiagnostic(lines: string[], problem: Problem): vscode.Diagnostic {
   // markdownlint counts lines and columns from 1. VS Code counts from 0.
-  let range = document.lineAt(problem.lineNumber - 1).range;
+  const line = problem.lineNumber - 1;
+  let range = new vscode.Range(line, 0, line, lines[line]?.length ?? 0);
   const [column, length] = problem.errorRange ?? [];
   if (column !== undefined && length !== undefined) {
-    const start = range.start.translate(0, column - 1);
-    range = new vscode.Range(start, start.translate(0, length));
+    range = new vscode.Range(line, column - 1, line, column - 1 + length);
   }
 
   const [id = "markdownlint"] = problem.ruleNames;

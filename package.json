@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "publisher": "jorduino",
   "private": true,
   "repository": {
@@ -75,6 +75,18 @@
         "icon": "$(refresh)"
       },
       {
+        "command": "lexful.checkDocuments",
+        "title": "Check Documents for Markdown Problems",
+        "category": "Lexful",
+        "icon": "$(checklist)"
+      },
+      {
+        "command": "lexful.clearCheckResults",
+        "title": "Clear Check Results",
+        "category": "Lexful",
+        "enablement": "lexful.hasCheckResults"
+      },
+      {
         "command": "lexful.openDocument",
         "title": "Open Document",
         "category": "Lexful"
@@ -99,11 +111,25 @@
           "group": "navigation@2"
         },
         {
+          "command": "lexful.checkDocuments",
+          "when": "view == lexful.documents && lexful.signedIn",
+          "group": "navigation@3"
+        },
+        {
+          "command": "lexful.clearCheckResults",
+          "when": "view == lexful.documents && lexful.hasCheckResults"
+        },
+        {
           "command": "lexful.signOut",
           "when": "view == lexful.documents && lexful.signedIn"
         }
       ],
       "view/item/context": [
+        {
+          "command": "lexful.checkDocuments",
+          "when": "view == lexful.documents && viewItem == organization",
+          "group": "inline"
+        },
         {
           "command": "lexful.openInBrowser",
           "when": "view == lexful.documents && viewItem == document",
@@ -143,7 +169,7 @@
     "check": "tsc --noEmit",
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
-    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts",
+    "test": "node --import tsx --test test/groupByOrganization.test.ts test/lexfulApi.test.ts test/saveCheck.test.ts test/imageAddress.test.ts test/searchDocuments.test.ts test/checkSummary.test.ts",
     "vscode:prepublish": "npm run check && node esbuild.mjs --production"
   },
   "devDependencies": {

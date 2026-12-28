@@ -75,6 +75,34 @@ test("saves only the content", async (t) => {
   assert.equal(requests.at(-1), "PATCH /assets/system.document/1");
 });
 
+for (const listHasText of [true, false]) {
+  test(`reads documents ${listHasText ? "straight from the list" : "one by one when the list has no text"}`, async (t) => {
+    const all = Array.from({ length: 30 }, (_, index) => ({ id: String(index), content: index === 3 ? null : `text ${index}` }));
+    const { api, requests } = await fakeLexful(t, (url) => {
+      if (url.pathname === "/auth/token") {
+        return { body: { jwt: "good" } };
+      }
+      const id = url.pathname.split("/")[3];
+      if (id) {
+        return { body: all[Number(id)] };
+      }
+      assert.equal(url.searchParams.get("fields"), "*");
+      assert.equal(url.searchParams.get("organization_id"), "org-a");
+      const offset = Number(url.searchParams.get("offset"));
+      const items = all.slice(offset, offset + Number(url.searchParams.get("limit")));
+      return { body: { items: listHasText ? items : items.map(({ id }) => ({ id })), total: all.length } };
+    });
+
+    const texts: string[] = [];
+    for await (const { documents, total } of api.readDocuments("org-a")) {
+      assert.equal(total, 30);
+      texts.push(...documents.map((document) => document.content));
+    }
+    assert.deepEqual(texts, all.map((document) => document.content ?? ""));
+    assert.equal(requests.length, listHasText ? 3 : 33);
+  });
+}
+
 test("shares one sign-in between requests that start together", async (t) => {
   const { api, requests } = await fakeLexful(t, (url) =>
     url.pathname === "/auth/token" ? { body: { jwt: "good" } } : { body: { id: "1", content: "" } },
