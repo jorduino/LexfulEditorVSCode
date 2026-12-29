@@ -2,7 +2,7 @@
   "name": "lexful-editor",
   "displayName": "Lexful Editor",
   "description": "Browse Lexful documents by organization and edit them with VS Code's Markdown preview.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "jorduino",
   "private": true,
   "repository": {
@@ -92,6 +92,17 @@
         "enablement": "lexful.hasCheckResults"
       },
       {
+        "command": "lexful.archiveDocument",
+        "title": "Archive Document…",
+        "category": "Lexful",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "lexful.restoreDocument",
+        "title": "Restore Archived Document…",
+        "category": "Lexful"
+      },
+      {
         "command": "lexful.checkForUpdates",
         "title": "Check for Updates",
         "category": "Lexful"
@@ -130,6 +141,10 @@
           "when": "view == lexful.documents && lexful.hasCheckResults"
         },
         {
+          "command": "lexful.restoreDocument",
+          "when": "view == lexful.documents && lexful.signedIn"
+        },
+        {
           "command": "lexful.signOut",
           "when": "view == lexful.documents && lexful.signedIn"
         }
@@ -143,10 +158,23 @@
         {
           "command": "lexful.openInBrowser",
           "when": "view == lexful.documents && viewItem == document",
-          "group": "inline"
+          "group": "inline@1"
+        },
+        {
+          "command": "lexful.archiveDocument",
+          "when": "view == lexful.documents && viewItem == document",
+          "group": "inline@2"
+        },
+        {
+          "command": "lexful.archiveDocument",
+          "when": "view == lexful.documents && viewItem == document"
         }
       ],
       "commandPalette": [
+        {
+          "command": "lexful.archiveDocument",
+          "when": "resourceScheme == lexful"
+        },
         {
           "command": "lexful.fixDocument",
           "when": "resourceScheme == lexful"

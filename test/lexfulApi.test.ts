@@ -112,6 +112,37 @@ test("shares one sign-in between requests that start together", async (t) => {
   assert.equal(requests.filter((request) => request === "POST /auth/token").length, 1);
 });
 
+test("archives and restores exactly one document", async (t) => {
+  const sent: string[] = [];
+  const { api } = await fakeLexful(t, (url, request, body) => {
+    if (url.pathname === "/auth/token") {
+      return { body: { jwt: "good" } };
+    }
+    sent.push(`${request.method} ${url.pathname} ${body}`);
+    return { status: 204, body: undefined };
+  });
+  await api.archiveDocument("doc-1");
+  await api.restoreDocument("doc-1");
+
+  assert.deepEqual(sent, [
+    'DELETE /assets/system.document ["doc-1"]',
+    'POST /assets/system.document/restore ["doc-1"]',
+  ]);
+});
+
+test("lists only archived documents, newest first", async (t) => {
+  const items = [{ id: "live", deleted_at: null }, { id: "old", deleted_at: "2026-01-01" }, { id: "new", deleted_at: "2026-02-01" }];
+  const { api } = await fakeLexful(t, (url) => {
+    if (url.pathname === "/auth/token") {
+      return { body: { jwt: "good" } };
+    }
+    assert.equal(url.searchParams.get("include_deleted"), "true");
+    return { body: { items, total: items.length } };
+  });
+
+  assert.deepEqual((await api.listArchivedDocuments()).map((document) => document.id), ["new", "old"]);
+});
+
 test("gives up after one retry", async (t) => {
   const { api, requests } = await fakeLexful(t, (url) =>
     url.pathname === "/auth/token" ? { body: { jwt: "bad" } } : { status: 401, body: { message: "Unauthorized" } },

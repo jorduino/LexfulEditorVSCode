@@ -6,6 +6,8 @@ export interface DocumentSummary {
   organization_name: string;
   created_at: string;
   updated_at: string;
+  /** When it was archived, if it was. */
+  deleted_at?: string | null;
   metadata?: { app_url?: string };
 }
 

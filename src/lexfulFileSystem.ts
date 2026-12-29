@@ -95,6 +95,9 @@ export class LexfulFileSystem implements vscode.FileSystemProvider {
 
     const next = decode(bytes);
     const current = await this.fetchDocument(uri);
+    if (current.deleted_at) {
+      throw notSaved("This document was archived in Lexful. Restore it first, then save again.");
+    }
     const decision = checkSave({
       next,
       current: current.content,

@@ -48,6 +48,12 @@ export class Linter {
     return problems;
   }
 
+  /** Drops a document's problems, for when it's been archived. */
+  forget(uri: vscode.Uri): void {
+    this.checked.delete(uri.toString());
+    this.diagnostics.delete(uri);
+  }
+
   /** Forgets the last check. Open documents keep showing their own problems. */
   clearChecked(): void {
     this.checked.clear();

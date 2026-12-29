@@ -88,6 +88,15 @@ export class LexfulApi {
     return documents;
   }
 
+  /** Archived documents, most recently archived first. */
+  async listArchivedDocuments(): Promise<DocumentSummary[]> {
+    const documents: DocumentSummary[] = [];
+    for await (const page of this.pages<DocumentSummary>(LIST_PAGE_SIZE, "&include_deleted=true")) {
+      documents.push(...page.items.filter((document) => document.deleted_at));
+    }
+    return documents.sort((a, b) => (b.deleted_at ?? "").localeCompare(a.deleted_at ?? ""));
+  }
+
   /** Documents with their text, a batch at a time. Leave out the organization to get all of them. */
   async *readDocuments(organizationId?: string): AsyncGenerator<{ documents: LexfulDocument[]; total: number }> {
     const filter = organizationId ? `&organization_id=${encodeURIComponent(organizationId)}` : "";
@@ -191,6 +200,23 @@ export class LexfulApi {
     return this.send(presignedDownloadUrl, {}, readImage, "GET (temporary image link)");
   }
 
+  /**
+   * Archives one document. This is Lexful's bulk call with a single id in it, because
+   * that's the one Lexful describes as archiving.
+   */
+  async archiveDocument(id: string): Promise<void> {
+    await this.sendIds("DELETE", "/assets/system.document", id);
+  }
+
+  async restoreDocument(id: string): Promise<void> {
+    await this.sendIds("POST", "/assets/system.document/restore", id);
+  }
+
+  private async sendIds(method: string, path: string, id: string): Promise<void> {
+    const init = { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify([id]) };
+    await this.call(path, init, ignoreAnswer);
+  }
+
   private get<T>(path: string): Promise<T> {
     return this.call(path, {});
   }
@@ -288,6 +314,11 @@ async function readJson<T>(response: Response): Promise<T> {
   } catch {
     throw new LexfulApiError("Lexful's answer wasn't valid JSON.", response.status);
   }
+}
+
+/** For requests that succeed without sending anything back. */
+async function ignoreAnswer(response: Response): Promise<void> {
+  await response.body?.cancel();
 }
 
 async function readImage(response: Response): Promise<Uint8Array> {

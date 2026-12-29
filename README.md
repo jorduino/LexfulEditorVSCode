@@ -24,6 +24,10 @@ If one rule causes most of the noise, turn it off in `RULES` in `src/linter.ts`.
 
 Links that Lexful's web editor makes to other documents work here too: <kbd>Cmd</kbd>+click them in the editor, or click them in the preview. The first time you use one, VS Code may ask if the extension can open it. Links to anything other than a document open in your browser.
 
+## Archiving
+
+Click the trash can on a document in the sidebar to archive it, like the trash can in Lexful's web version. It asks first, and you can undo it right after. To bring a document back later, choose **Restore Archived Document** from the `...` menu at the top of the sidebar. This extension can't permanently delete anything.
+
 ## Saving
 
 **Saving a document updates it in Lexful right away.** You'll only be stopped if:
@@ -80,6 +84,7 @@ This repository is public. Don't add API keys, real client documents or real org
 | What happens when you click a document | `openDocument` in `src/extension.ts` |
 | Which markdownlint rules run | `RULES` in `src/linter.ts` |
 | Links between documents | `src/lexfulLinks.ts` |
+| Archiving and restoring | `src/archive.ts` |
 | Update checks | `src/updater.ts` |
 | Fixes for Markdown problems | `src/markdownFixes.ts` |
 | Checking many documents at once | `src/documentCheck.ts` |

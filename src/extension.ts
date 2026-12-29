@@ -1,5 +1,6 @@
 import type MarkdownIt from "markdown-it";
 import * as vscode from "vscode";
+import { Archive } from "./archive";
 import { DocumentCheck } from "./documentCheck";
 import { DocumentList } from "./documentList";
 import { DocumentTree } from "./documentTree";
@@ -30,6 +31,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
   const check = new DocumentCheck(session, list, linter, log);
   const images = new PreviewImages(session);
   const links = new LexfulLinks(context.extension.id, session, list, openDocument);
+  const archive = new Archive(session, list, linter);
   const updater = new Updater(context, log);
 
   // Anything pushed onto subscriptions is cleaned up when the extension stops.
@@ -60,6 +62,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<Markdo
     command("lexful.checkDocuments", (node?: OrganizationNode) => check.run(node)),
     command("lexful.clearCheckResults", () => check.clear()),
     command("lexful.fixDocument", fixActiveDocument),
+    command("lexful.archiveDocument", (node?: DocumentNode) => archive.archive(node)),
+    command("lexful.restoreDocument", () => archive.restore()),
     command("lexful.checkForUpdates", () => updater.checkNow()),
     command("lexful.openDocument", openDocument),
     command("lexful.openInBrowser", openInBrowser),
