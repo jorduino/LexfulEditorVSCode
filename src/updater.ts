@@ -85,10 +85,25 @@ export class Updater {
       if (choice === details) {
         await vscode.env.openExternal(vscode.Uri.parse(update.page));
       } else if (choice === install) {
-        await this.install(update);
+        await this.installOrExplain(update);
       }
     } finally {
       this.busy = false;
+    }
+  }
+
+  /** If installing goes wrong, the way to update by hand is one click away. */
+  private async installOrExplain(update: Update): Promise<void> {
+    try {
+      await this.install(update);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      this.log.error(`Update to ${update.version} failed: ${reason}`);
+      const open = "Open Download Page";
+      const choice = await vscode.window.showErrorMessage(`Couldn't install the update. ${reason}`, open);
+      if (choice === open) {
+        await vscode.env.openExternal(vscode.Uri.parse(update.page));
+      }
     }
   }
 
@@ -102,7 +117,9 @@ export class Updater {
           throw new Error("The downloaded update doesn't match the one on GitHub, so it wasn't installed.");
         }
 
-        const folder = this.context.globalStorageUri;
+        // VS Code only installs from file: addresses, but the desktop app gives this
+        // folder a different kind. Both point to the same place.
+        const folder = vscode.Uri.file(this.context.globalStorageUri.fsPath);
         const file = vscode.Uri.joinPath(folder, `lexful-editor-${update.version}.vsix`);
         await vscode.workspace.fs.createDirectory(folder);
         await vscode.workspace.fs.writeFile(file, bytes);
